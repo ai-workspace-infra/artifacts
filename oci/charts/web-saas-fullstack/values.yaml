@@ -5,6 +5,7 @@ global:
   imagePullSecrets: []
   podLabels: {}
   tracing:
+    configMapName: ""
     ddtrace:
       enabled: false
       agentHost: datakit-service.datakit.svc

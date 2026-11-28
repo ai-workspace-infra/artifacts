@@ -28,6 +28,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "configMapName": {
+              "type": "string"
+            },
             "ddtrace": {
               "type": "object",
               "additionalProperties": false,

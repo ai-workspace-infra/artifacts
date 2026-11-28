@@ -58,6 +58,18 @@ helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | quote }}
 {{- range $member := $config.members }}
 {{- range (index $items $member).volumes }}{{ $groupVolumes = append $groupVolumes . }}{{ end }}
 {{- end }}
+{{- $tracingConfigMap := dig "tracing" "configMapName" "" $root.Values.global }}
+{{- $groupConfigMaps := list }}
+{{- if $tracingConfigMap }}
+  {{- $groupConfigMaps = append $groupConfigMaps $tracingConfigMap }}
+{{- end }}
+{{- range $member := $config.members }}
+  {{- range (index $items $member).configMapRefs }}
+    {{- if not (has . $groupConfigMaps) }}
+      {{- $groupConfigMaps = append $groupConfigMaps . }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -65,6 +77,15 @@ metadata:
   name: {{ include "websaas.name" $context }}
   labels:
     {{- include "websaas.labels" $context | nindent 4 }}
+  {{- if or $groupConfigMaps $root.Values.deploymentAnnotations }}
+  annotations:
+    {{- if $groupConfigMaps }}
+    configmap.reloader.stakater.com/reload: {{ join "," $groupConfigMaps | quote }}
+    {{- end }}
+    {{- with $root.Values.deploymentAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
 spec:
   {{- if not $scaling.enabled }}
   replicas: {{ $config.replicas }}
@@ -167,13 +188,22 @@ spec:
             - name: DD_TRACE_SAMPLE_RATE
               value: {{ $dd.sampleRate | toString | quote }}
             {{- end }}
-            {{- else if not (hasKey $itemEnv "DD_TRACE_ENABLED") }}
+            {{- else if and (not $tracingConfigMap) (not (hasKey $itemEnv "DD_TRACE_ENABLED")) }}
             - name: DD_TRACE_ENABLED
               value: "false"
             {{- end }}
-          {{- with $item.secretRefs }}
+          {{- $itemConfigMaps := default list $item.configMapRefs -}}
+          {{- if and $tracingConfigMap (not (has $tracingConfigMap $itemConfigMaps)) -}}
+            {{- $itemConfigMaps = append $itemConfigMaps $tracingConfigMap -}}
+          {{- end -}}
+          {{- if or $item.secretRefs $itemConfigMaps }}
           envFrom:
-            {{- range . }}
+            {{- range $itemConfigMaps }}
+            - configMapRef:
+                name: {{ . }}
+                optional: true
+            {{- end }}
+            {{- range $item.secretRefs }}
             - secretRef:
                 name: {{ . }}
             {{- end }}

@@ -11,6 +11,14 @@
 {{- $globalEnvFromSecretRefs := $global.envFromSecretRefs | default list -}}
 {{- $localEnvFromSecretRefs := .Values.envFromSecretRefs | default list -}}
 {{- $envFromSecretRefs := concat $globalEnvFromSecretRefs $localEnvFromSecretRefs -}}
+{{- $tracingConfigMap := dig "tracing" "configMapName" "" $global -}}
+{{- $globalEnvFromConfigMapRefs := $global.envFromConfigMapRefs | default list -}}
+{{- $localEnvFromConfigMapRefs := .Values.envFromConfigMapRefs | default list -}}
+{{- $envFromConfigMapRefs := concat $globalEnvFromConfigMapRefs $localEnvFromConfigMapRefs -}}
+{{- if and $tracingConfigMap (not (has $tracingConfigMap $envFromConfigMapRefs)) -}}
+  {{- $envFromConfigMapRefs = append $envFromConfigMapRefs $tracingConfigMap -}}
+{{- end -}}
+{{- $reloaderConfigMap := default (join "," $envFromConfigMapRefs) .Values.reloader.configMapMatch -}}
 {{- $globalExternalServices := index $global "external-service" | default list -}}
 {{- $localExternalServices := index .Values "external-service" | default list -}}
 {{- $externalServices := concat $globalExternalServices $localExternalServices -}}
@@ -24,6 +32,15 @@ metadata:
   name: {{ include "app-service.fullname" . }}
   labels:
     {{- include "app-service.labels" . | nindent 4 }}
+  {{- if and .Values.reloader.enabled (or $existingSecretName $reloaderConfigMap) }}
+  annotations:
+    {{- if $existingSecretName }}
+    secret.reloader.stakater.com/reload: {{ default $existingSecretName .Values.reloader.secretMatch | quote }}
+    {{- end }}
+    {{- if $reloaderConfigMap }}
+    configmap.reloader.stakater.com/reload: {{ $reloaderConfigMap | quote }}
+    {{- end }}
+  {{- end }}
 spec:
   {{- include "workload-autoscaling.replicas" . | nindent 2 }}
   revisionHistoryLimit: 3
@@ -127,12 +144,17 @@ spec:
             - name: DD_TRACE_SAMPLE_RATE
               value: {{ $dd.sampleRate | toString | quote }}
             {{- end }}
-            {{- else if not (hasKey $env "DD_TRACE_ENABLED") }}
+            {{- else if and (not $tracingConfigMap) (not (hasKey $env "DD_TRACE_ENABLED")) }}
             - name: DD_TRACE_ENABLED
               value: "false"
             {{- end }}
-          {{- if or $existingSecretName $envFromSecretRefs }}
+          {{- if or $existingSecretName $envFromSecretRefs $envFromConfigMapRefs }}
           envFrom:
+            {{- range $envFromConfigMapRefs }}
+            - configMapRef:
+                name: {{ . }}
+                optional: true
+            {{- end }}
             {{- if $existingSecretName }}
             - secretRef:
                 name: {{ $existingSecretName }}
