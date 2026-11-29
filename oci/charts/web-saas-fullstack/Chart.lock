@@ -1,39 +1,39 @@
 dependencies:
 - name: web-saas-console
   repository: file://subcharts/console
-  version: 0.1.3
+  version: 0.1.4
 - name: web-saas-accounts
   repository: file://subcharts/accounts
-  version: 0.1.5
+  version: 0.1.6
 - name: web-saas-billing
   repository: file://subcharts/billing
-  version: 0.1.5
+  version: 0.1.6
 - name: web-saas-content
   repository: file://subcharts/content
-  version: 0.1.5
+  version: 0.1.6
 - name: web-saas-xconnect-controller
   repository: file://subcharts/xconnect-controller
-  version: 0.1.0
+  version: 0.1.1
 - name: web-saas-edge-gateway
   repository: file://subcharts/edge-gateway
-  version: 0.1.3
+  version: 0.1.4
 - name: web-saas-postgresql
   repository: file://subcharts/postgresql
-  version: 0.1.9
+  version: 0.1.10
 - name: web-saas-caddy
   repository: file://subcharts/caddy
-  version: 0.1.8
+  version: 0.1.9
 - name: web-saas-stunnel-client
   repository: file://subcharts/stunnel-client
-  version: 0.1.3
+  version: 0.1.4
 - name: web-saas-stunnel-server
   repository: file://subcharts/stunnel-server
-  version: 0.1.3
+  version: 0.1.4
 - name: flagger
   repository: https://flagger.app
   version: 1.45.0
 - name: traefik
   repository: https://traefik.github.io/charts
   version: 42.3.0
-digest: sha256:f74e7b33f8972ba67fe1382e2f1fe5a08135a527f23de176b7bd4fdf8b0d031a
-generated: "2026-11-27T08:19:35.915198+08:00"
+digest: sha256:0ed0e370e95b688c9c14f9695ede2a654ac0c6e8ed6fd6d545e0356ab25fac57
+generated: "2026-11-29T08:31:11.498407+08:00"
