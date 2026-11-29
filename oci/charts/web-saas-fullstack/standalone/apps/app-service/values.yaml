@@ -102,6 +102,7 @@ affinity: {}
 reloader:
   enabled: true
   secretMatch: ""
+  configMapMatch: ""
 
 # Workload autoscaling (helpers: templates/_autoscaling.tpl, canonical in
 # oci/charts/library/workload-autoscaling). VPA renders only where the VPA API exists.
