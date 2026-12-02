@@ -9,13 +9,13 @@ case "${1:-}" in
     python3 scripts/sync_autoscaling_helper.py --check
     for chart in "${legacy_charts[@]}"; do helm lint "$chart"; done
     python3 .github/tests/test_observability_agent_chart.py
-    helm lint oci/charts/web-saas-fullstack/standalone/xconnect-console --set-string image=example.invalid/portal:lint
+    helm lint oci/charts/xconnect-console --set-string image=example.invalid/portal:lint
     .github/scripts/check-web-saas-charts.sh
     ;;
   package)
     mkdir -p "$package_dir"
     for chart in "${legacy_charts[@]}"; do helm package "$chart" --destination "$package_dir"; done
-    helm package oci/charts/web-saas-fullstack/standalone/xconnect-console --destination "$package_dir"
+    helm package oci/charts/xconnect-console --destination "$package_dir"
     .github/scripts/web-saas-charts.sh package "$package_dir"
     python3 - "$package_dir" <<'PY'
 import hashlib,json,subprocess,sys
