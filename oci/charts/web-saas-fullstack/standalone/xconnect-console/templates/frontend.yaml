@@ -37,13 +37,13 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           startupProbe:
-            httpGet: {path: /livez, port: http}
+            httpGet: {path: "/api/ping?live=1", port: http}
             failureThreshold: 30
             periodSeconds: 5
           readinessProbe:
-            httpGet: {path: /livez, port: http}
+            httpGet: {path: "/api/ping?live=1", port: http}
           livenessProbe:
-            httpGet: {path: /livez, port: http}
+            httpGet: {path: "/api/ping?live=1", port: http}
 ---
 apiVersion: v1
 kind: Service
