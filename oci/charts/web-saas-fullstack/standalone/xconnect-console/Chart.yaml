@@ -1,0 +1,5 @@
+apiVersion: v2
+name: xconnect-console
+description: Standalone XConnect Portal frontend
+type: application
+version: 0.1.0
