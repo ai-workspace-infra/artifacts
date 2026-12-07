@@ -20,6 +20,14 @@ When another canonical scraper collects raw `/metrics/cadvisor`, select `[node, 
 This chart serves no MCP endpoints. The MCP servers (VictoriaMetrics/Logs/Traces, SSH) and their
 authenticated gateway come from the `platform-mcp` chart; grafana-mcp-server comes from the `grafana` chart.
 
+## OTLP archive delivery
+
+Set `otelCollector.archive.enabled` to add archive pipelines to the existing OTLP receiver. The archive pipelines send logs and traces to `otelCollector.archive.endpoint`, which must be an HTTPS origin. The existing real-time exporters keep their configuration. Each archive exporter retries transient errors and persists pending batches to its own PVC.
+
+Provide `otelCollector.archive.existingSecret` with `username` and `password` keys from the existing secret-management workflow. Set `logsClaim` and `tracesClaim` to separate pre-created PVCs in the release namespace. Their storage class must make the mounts writable by UID and GID `10001`. Limit each PVC's capacity and size `queueSize` in requests to fit the measured traffic and recovery window. The archive configuration uses one replica and the `Recreate` strategy so a second collector cannot open the same queue database during a rollout. Disable HPA for this configuration.
+
+Before enabling archive delivery, confirm the endpoint's TLS and authentication from the receiver and check that replay from object storage works. Check both ingestion paths during a controlled outage and after a collector restart. To stop archive delivery, disable the archive configuration. Retain the PVCs if pending data must be replayed after enabling delivery again.
+
 ## Traefik IngressRoute & Middleware Integration
 
 For environments utilizing Traefik (e.g. SIT-K3S-V6, PROD-K3S-V6), the chart can optionally create Traefik `Middleware` (stripPrefix) and `IngressRoute` resources for:

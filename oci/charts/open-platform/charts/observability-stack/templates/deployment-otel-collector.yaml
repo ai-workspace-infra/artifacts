@@ -5,8 +5,19 @@ metadata:
   labels:
     {{- include "observability-stack.labels" . | nindent 4 }}
     app.kubernetes.io/component: otel-collector
+{{- $archive := .Values.otelCollector.archive }}
 spec:
   {{- include "workload-autoscaling.replicas" . | nindent 2 }}
+  {{- if $archive.enabled }}
+  {{- if or .Values.hpa.enabled (ne (.Values.replicaCount | int) 1) }}
+  {{- fail "otelCollector archive queues require one replica and HPA disabled" }}
+  {{- end }}
+  {{- if eq $archive.logsClaim $archive.tracesClaim }}
+  {{- fail "otelCollector archive queues require distinct logsClaim and tracesClaim PVCs" }}
+  {{- end }}
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "observability-stack.name" . }}
@@ -21,6 +32,13 @@ spec:
         app.kubernetes.io/component: otel-collector
     spec:
       serviceAccountName: {{ .Values.serviceAccountName | quote }}
+      {{- if $archive.enabled }}
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      {{- end }}
       containers:
         - name: otel-collector
           image: "{{ .Values.otelCollector.image.repository }}:{{ .Values.otelCollector.image.tag }}"
@@ -35,6 +53,19 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
+            {{- if $archive.enabled }}
+            {{- $secret := required "otelCollector.archive.existingSecret is required when archive is enabled" $archive.existingSecret }}
+            - name: VICTORIA_ARCHIVE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: username
+            - name: VICTORIA_ARCHIVE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: password
+            {{- end }}
           ports:
             - name: otlp-http
               containerPort: 4318
@@ -51,7 +82,21 @@ spec:
             - name: config
               mountPath: /etc/otelcol-contrib/config.yaml
               subPath: otel-collector.yml
+            {{- if $archive.enabled }}
+            - name: archive-logs
+              mountPath: /var/lib/otelcol/archive-logs
+            - name: archive-traces
+              mountPath: /var/lib/otelcol/archive-traces
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: {{ include "observability-stack.fullname" . }}-config
+        {{- if $archive.enabled }}
+        - name: archive-logs
+          persistentVolumeClaim:
+            claimName: {{ required "otelCollector.archive.logsClaim is required when archive is enabled" $archive.logsClaim | quote }}
+        - name: archive-traces
+          persistentVolumeClaim:
+            claimName: {{ required "otelCollector.archive.tracesClaim is required when archive is enabled" $archive.tracesClaim | quote }}
+        {{- end }}
