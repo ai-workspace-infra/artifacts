@@ -59,6 +59,13 @@ otelCollector:
     tag: "0.114.0@sha256:37fa87091cfaaec7234a27e4e395a40c31c2bfaea97a349a4afef6d9e9681197"
     pullPolicy: IfNotPresent
   port: 4319
+  archive:
+    enabled: false
+    endpoint: ""
+    existingSecret: ""
+    logsClaim: ""
+    tracesClaim: ""
+    queueSize: 128
   resources:
     requests:
       cpu: 25m

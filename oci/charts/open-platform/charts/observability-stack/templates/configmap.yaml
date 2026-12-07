@@ -4,6 +4,7 @@ metadata:
   name: {{ include "observability-stack.fullname" . }}-config
   labels:
     {{- include "observability-stack.labels" . | nindent 4 }}
+{{- $archive := .Values.otelCollector.archive }}
 data:
   prometheus.yml: |
     global:
@@ -19,6 +20,18 @@ data:
     {{- toYaml . | nindent 6 }}
     {{- end }}
   otel-collector.yml: |
+    {{- if $archive.enabled }}
+    extensions:
+      basicauth/archive:
+        client_auth:
+          username: ${env:VICTORIA_ARCHIVE_USERNAME}
+          password: ${env:VICTORIA_ARCHIVE_PASSWORD}
+      {{- range list "logs" "traces" }}
+      file_storage/archive_{{ . }}:
+        directory: /var/lib/otelcol/archive-{{ . }}
+        fsync: true
+      {{- end }}
+    {{- end }}
     receivers:
       otlp:
         protocols:
@@ -73,7 +86,34 @@ data:
         traces_endpoint: http://{{ include "observability-stack.fullname" . }}-victoria-traces:10428/insert/opentelemetry/v1/traces
       otlphttp/logs:
         logs_endpoint: http://{{ include "observability-stack.fullname" . }}-victoria-logs:9428/insert/opentelemetry/v1/logs
+    {{- if $archive.enabled }}
+      {{- $endpoint := trimSuffix "/" (required "otelCollector.archive.endpoint is required when archive is enabled" $archive.endpoint) }}
+      {{- if not (regexMatch "^https://[^/@?#]+$" $endpoint) }}
+      {{- fail "otelCollector.archive.endpoint must be an HTTPS origin" }}
+      {{- end }}
+      {{- if lt ($archive.queueSize | int) 1 }}
+      {{- fail "otelCollector.archive.queueSize must be positive" }}
+      {{- end }}
+      {{- range list "logs" "traces" }}
+      otlphttp/archive_{{ . }}:
+        {{ . }}_endpoint: {{ printf "%s/v1/%s" $endpoint . | quote }}
+        compression: gzip
+        auth:
+          authenticator: basicauth/archive
+        sending_queue:
+          enabled: true
+          num_consumers: 1
+          queue_size: {{ $archive.queueSize | int }}
+          storage: file_storage/archive_{{ . }}
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 0s
+      {{- end }}
+    {{- end }}
     service:
+      {{- if $archive.enabled }}
+      extensions: [basicauth/archive, file_storage/archive_logs, file_storage/archive_traces]
+      {{- end }}
       pipelines:
         traces:
           receivers: [otlp]
@@ -87,6 +127,14 @@ data:
           receivers: [otlp]
           processors: [resource/cluster, batch]
           exporters: [otlphttp/logs]
+        {{- if $archive.enabled }}
+        {{- range list "logs" "traces" }}
+        {{ . }}/archive:
+          receivers: [otlp]
+          processors: [resource/cluster]
+          exporters: [otlphttp/archive_{{ . }}]
+        {{- end }}
+        {{- end }}
   datasources.yaml: |
     apiVersion: 1
     datasources:
